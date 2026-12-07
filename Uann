@@ -1,0 +1,892 @@
+```html
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tebak Huruf Hijaiyah Balon</title>
+  <!-- Memuat Tailwind CSS dan font ramah anak serta skrip Arab berharakat UTF-8 -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Noto+Naskh+Arabic:wght@600;700&display=swap" rel="stylesheet">
+  <style>
+    /* Latar belakang langit malam ceria ramah anak usia 5-9 tahun di tablet dan desktop */
+    body {
+      font-family: 'Fredoka', system-ui, -apple-system, sans-serif;
+      background-color: #090e24;
+      background-image:
+        radial-gradient(circle at 15% 15%, rgba(56, 189, 248, 0.24) 0%, transparent 36%),
+        radial-gradient(circle at 85% 18%, rgba(244, 63, 94, 0.22) 0%, transparent 38%),
+        radial-gradient(circle at 50% 88%, rgba(52, 211, 153, 0.2) 0%, transparent 42%);
+      min-height: 100vh;
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Penulisan skrip Arab RTL berharakat jelas dan bersih */
+    .arabic-rtl {
+      font-family: 'Noto Naskh Arabic', 'Traditional Arabic', 'Geeza Pro', serif;
+      direction: rtl;
+      unicode-bidi: isolate;
+      font-weight: 700;
+      line-height: 1.3;
+    }
+
+    /* Huruf Hijaiyah besar tepat di tengah balon tanpa wajah atau mata */
+    .balloon-letter-inside {
+      font-family: 'Noto Naskh Arabic', 'Traditional Arabic', 'Geeza Pro', serif;
+      direction: rtl;
+      unicode-bidi: isolate;
+      font-weight: 700;
+      line-height: 1.1;
+      text-shadow: 0 2px 0 rgba(255, 255, 255, 0.96), 0 4px 10px rgba(15, 23, 42, 0.28);
+    }
+
+    /* Tombol native dengan touch-action: manipulation agar klik dan sentuhan tablet selalu responsif */
+    .tap-control {
+      position: relative;
+      z-index: 20;
+      touch-action: manipulation;
+      cursor: pointer;
+      transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.15s ease, border-color 0.2s ease, opacity 0.2s ease;
+    }
+
+    .tap-control:hover:not(:disabled) {
+      transform: translateY(-3px) scale(1.02);
+    }
+
+    .tap-control:active:not(:disabled) {
+      transform: translateY(3px) scale(0.97);
+    }
+
+    /* Gerakan naik lembut balon pilihan di arena bermain */
+    @keyframes riseBalloonOption {
+      0% {
+        transform: translateY(16px) translateX(0px) rotate(-2deg);
+      }
+      50% {
+        transform: translateY(-10px) translateX(var(--sway, 8px)) rotate(2deg);
+      }
+      100% {
+        transform: translateY(16px) translateX(0px) rotate(-2deg);
+      }
+    }
+
+    .floating-choice-balloon {
+      animation: riseBalloonOption var(--rise-dur, 3.8s) ease-in-out var(--rise-delay, 0s) infinite;
+    }
+
+    .floating-choice-balloon.is-frozen {
+      animation: none;
+      transform: translateY(0px) rotate(0deg);
+    }
+
+    @keyframes popBurst {
+      0% { transform: scale(1); opacity: 1; }
+      55% { transform: scale(1.24); opacity: 0.95; }
+      100% { transform: scale(0.65); opacity: 0.35; }
+    }
+
+    .animate-pop-burst {
+      animation: popBurst 0.32s ease-out forwards;
+    }
+
+    @keyframes gentleWobble {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-7px); }
+      75% { transform: translateX(7px); }
+    }
+
+    .animate-gentle-wobble {
+      animation: gentleWobble 0.3s ease-in-out;
+    }
+
+    @keyframes cardPopIn {
+      0% { opacity: 0; transform: scale(0.95) translateY(8px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    .animate-card-pop {
+      animation: cardPopIn 0.24s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    /* Balon perayaan melayang ke atas untuk skor 80, 90, atau 100 */
+    @keyframes celebrateBalloonUp {
+      0% {
+        transform: translateY(108vh) translateX(0px) rotate(-4deg);
+        opacity: 0;
+      }
+      12% {
+        opacity: 0.96;
+      }
+      50% {
+        transform: translateY(46vh) translateX(18px) rotate(4deg);
+        opacity: 0.96;
+      }
+      88% {
+        opacity: 0.9;
+      }
+      100% {
+        transform: translateY(-24vh) translateX(-14px) rotate(-3deg);
+        opacity: 0;
+      }
+    }
+
+    .celebration-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 50;
+    }
+
+    .celebration-balloon-item {
+      position: absolute;
+      bottom: -140px;
+      pointer-events: none;
+      animation: celebrateBalloonUp var(--c-dur, 4.5s) ease-in var(--c-delay, 0s) forwards;
+    }
+  </style>
+</head>
+<body class="text-slate-100">
+  <!-- Lapisan balon perayaan (pointer-events-none agar tidak menghalangi interaksi) -->
+  <div id="celebrationOverlay" class="celebration-overlay hidden" aria-hidden="true"></div>
+
+  <div class="max-w-5xl mx-auto px-3 sm:px-6 py-4 sm:py-6 relative z-10">
+    <!-- Header Utama: Judul Game, Tombol Suara, Tombol Ulangi Suara, Penghitung Bintang -->
+    <header class="bg-gradient-to-r from-sky-600 via-blue-600 to-indigo-700 rounded-3xl p-3.5 sm:p-5 shadow-xl border-2 border-white/25 mb-5 relative z-20">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 class="text-2xl sm:text-3xl font-bold text-white leading-tight">
+            Tebak Huruf Hijaiyah Balon
+          </h1>
+          <p class="text-xs sm:text-sm text-sky-100 font-medium">
+            Permainan Balon Huruf Fathah Anak Usia 5&ndash;9 Tahun &bull; 10 Ronde
+          </p>
+        </div>
+
+        <div class="flex items-center gap-2 sm:gap-2.5">
+          <button
+            id="btnSoundToggle"
+            type="button"
+            class="tap-control inline-flex items-center gap-1.5 bg-white/20 hover:bg-white/30 text-white font-bold px-3.5 py-2.5 rounded-2xl border border-white/30 text-xs sm:text-sm"
+            aria-label="Aktifkan atau matikan suara"
+          >
+            <span id="soundIcon">&#128266;</span>
+            <span id="soundLabel">Suara</span>
+          </button>
+
+          <button
+            id="btnRepeatVoice"
+            type="button"
+            class="tap-control inline-flex items-center gap-1.5 bg-amber-300 hover:bg-amber-200 text-slate-950 font-bold px-3.5 py-2.5 rounded-2xl border border-amber-400 text-xs sm:text-sm"
+            aria-label="Ulangi suara"
+          >
+            <span>&#128257;</span>
+            <span>Ulangi Suara</span>
+          </button>
+
+          <div
+            id="starCounterPill"
+            class="inline-flex items-center gap-1.5 bg-slate-950/60 border-2 border-amber-300 text-amber-300 font-bold px-3.5 py-2 rounded-2xl text-sm sm:text-base"
+          >
+            <span>&#11088;</span>
+            <span id="starCounterText">0</span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Area Bermain 10 Ronde -->
+    <main id="gameArenaSection" class="bg-slate-900/95 border-2 border-slate-700 rounded-[28px] p-4 sm:p-7 shadow-2xl animate-card-pop relative z-20">
+      <!-- Baris Info Ronde & Progres -->
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <span class="bg-sky-500/20 text-sky-200 border border-sky-400/40 font-bold text-xs sm:text-sm px-3.5 py-1.5 rounded-full">
+          Ketuk Balon Huruf Fathah yang Tepat
+        </span>
+        <span id="roundCounterBadge" class="bg-slate-800 text-amber-300 border border-slate-600 font-bold text-xs sm:text-sm px-3.5 py-1.5 rounded-full">
+          Ronde 1 dari 10
+        </span>
+      </div>
+
+      <!-- Bar Progres 10 Ronde -->
+      <div class="w-full h-3 bg-slate-800 rounded-full overflow-hidden mb-5 border border-slate-700">
+        <div
+          id="roundProgressFill"
+          class="h-full bg-gradient-to-r from-amber-400 via-emerald-400 to-sky-400 transition-all duration-300 rounded-full"
+          style="width: 10%;"
+        ></div>
+      </div>
+
+      <!-- Papan Huruf Target -->
+      <div class="bg-slate-950/85 border-2 border-slate-800 rounded-3xl p-4 sm:p-6 mb-5 text-center">
+        <p class="text-xs sm:text-sm font-bold uppercase tracking-wider text-sky-300 mb-2">
+          Huruf Target
+        </p>
+        <div class="inline-flex items-center justify-center bg-slate-900 border-2 border-amber-300/70 rounded-3xl px-8 py-2 shadow-inner pointer-events-none">
+          <span id="targetLetterGlyph" class="arabic-rtl text-6xl sm:text-7xl text-amber-300">&#1576;&#1614;</span>
+        </div>
+        <h2 id="targetPromptHeading" class="text-xl sm:text-2xl font-bold text-white mt-3 leading-snug">
+          Ronde 1: Ketuk balon yang bertuliskan huruf Ba (&ldquo;&#1576;&#1614;&rdquo;)!
+        </h2>
+        <p id="targetSubHint" class="text-sm sm:text-base text-slate-300 mt-1 font-medium">
+          Setiap balon memiliki warna berbeda dan huruf Hijaiyah fathah di tengahnya.
+        </p>
+      </div>
+
+      <!-- Arena Balon Pilihan (Native button type="button") -->
+      <div
+        id="balloonChoicesGrid"
+        class="grid grid-cols-2 sm:grid-cols-4 gap-4 sm:gap-5 items-center justify-items-center py-2"
+      ></div>
+
+      <!-- Kotak Umpan Balik Jawaban -->
+      <div
+        id="roundFeedbackBox"
+        class="mt-6 rounded-2xl p-4 text-center font-bold text-base sm:text-xl min-h-[72px] flex items-center justify-center border-2 border-slate-700 bg-slate-950/75 text-slate-200"
+      >
+        Ketuk salah satu balon huruf di atas untuk menebak!
+      </div>
+
+      <!-- Tombol Navigasi Bawah -->
+      <div class="mt-6 pt-4 border-t border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3">
+        <button
+          id="btnRestartFromArena"
+          type="button"
+          class="tap-control w-full sm:w-auto px-5 py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-sm sm:text-base border border-slate-600"
+        >
+          &#128260; Ulangi dari Ronde 1
+        </button>
+
+        <button
+          id="btnNextRound"
+          type="button"
+          class="tap-control w-full sm:w-auto px-7 py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-base sm:text-lg shadow-lg"
+        >
+          Ronde Berikutnya &rarr;
+        </button>
+      </div>
+    </main>
+
+    <!-- Layar Skor Akhir, 5 Bintang & Balon Perayaan -->
+    <section id="scoreSummarySection" class="hidden bg-slate-900/95 border-2 border-amber-400/60 rounded-[28px] p-6 sm:p-8 text-center shadow-2xl animate-card-pop relative z-20">
+      <div id="summaryStarsRow" class="text-4xl sm:text-6xl tracking-widest mb-3">&#11088;&#11088;&#11088;&#11088;&#11088;</div>
+      <div id="summaryScoreNumber" class="text-4xl sm:text-6xl font-bold text-amber-300 mb-2">Nilai: 100</div>
+      <p id="summaryPraiseText" class="text-xl sm:text-2xl font-bold text-white max-w-2xl mx-auto mb-3 leading-snug"></p>
+      <p id="summaryRoundDetail" class="text-sm sm:text-base text-slate-300 max-w-xl mx-auto mb-6"></p>
+
+      <button
+        id="btnPlayAgainFinal"
+        type="button"
+        class="tap-control px-8 py-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-lg sm:text-xl shadow-lg"
+      >
+        &#127880; Main Lagi 10 Ronde
+      </button>
+    </section>
+  </div>
+
+  <script>
+    /**
+     * Mesin Suara Web Audio API + Indonesian Speech Synthesis untuk efek meletus balon,
+     * nada ceria anak-anak, dan ucapan pujian/umpan balik.
+     */
+    const BalloonSoundEngine = (() => {
+      let audioCtx = null;
+      let soundEnabled = true;
+      let lastPhrase = 'Ronde 1: Ketuk balon yang bertuliskan huruf Ba!';
+      let lastKind = 'prompt';
+
+      function ensureContext() {
+        try {
+          if (!audioCtx) {
+            const CtxClass = window.AudioContext || window.webkitAudioContext;
+            if (CtxClass) {
+              audioCtx = new CtxClass();
+            }
+          }
+          if (audioCtx && audioCtx.state === 'suspended') {
+            audioCtx.resume().catch(() => {});
+          }
+        } catch (err) {
+          // Abaikan jika browser membatasi AudioContext
+        }
+        return audioCtx;
+      }
+
+      function playTone(freq, startOffset, duration, waveType = 'triangle', gainPeak = 0.16) {
+        if (!soundEnabled) return;
+        const ctx = ensureContext();
+        if (!ctx) return;
+
+        try {
+          const now = ctx.currentTime + startOffset;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+
+          osc.type = waveType;
+          osc.frequency.setValueAtTime(freq, now);
+
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.exponentialRampToValueAtTime(gainPeak, now + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+
+          osc.start(now);
+          osc.stop(now + duration + 0.03);
+        } catch (err) {
+          // Aman diabaikan
+        }
+      }
+
+      function playPopBurst() {
+        if (!soundEnabled) return;
+        const ctx = ensureContext();
+        if (!ctx) return;
+
+        try {
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(320, now);
+          osc.frequency.exponentialRampToValueAtTime(920, now + 0.09);
+
+          gain.gain.setValueAtTime(0.2, now);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
+
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+
+          osc.start(now);
+          osc.stop(now + 0.12);
+        } catch (err) {
+          // Aman diabaikan
+        }
+      }
+
+      function speakIndonesian(text, kind = 'praise') {
+        lastPhrase = text;
+        lastKind = kind;
+        if (!soundEnabled) return;
+
+        try {
+          if ('speechSynthesis' in window) {
+            window.speechSynthesis.cancel();
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = 'id-ID';
+            utterance.pitch = kind === 'praise' ? 1.5 : 1.25;
+            utterance.rate = kind === 'praise' ? 1.04 : 0.98;
+            utterance.volume = 1.0;
+
+            const voices = window.speechSynthesis.getVoices();
+            const idVoice = voices.find(v => v.lang && v.lang.toLowerCase().startsWith('id'));
+            if (idVoice) {
+              utterance.voice = idVoice;
+            }
+            window.speechSynthesis.speak(utterance);
+          }
+        } catch (err) {
+          // Fallback ke melodi Web Audio
+        }
+      }
+
+      return {
+        playRightPopAndPraise(spokenText) {
+          playPopBurst();
+          playTone(659.25, 0.05, 0.11, 'triangle', 0.16);
+          playTone(783.99, 0.15, 0.11, 'triangle', 0.16);
+          playTone(1046.5, 0.25, 0.14, 'triangle', 0.18);
+          playTone(1318.51, 0.37, 0.25, 'sine', 0.18);
+          speakIndonesian(spokenText, 'praise');
+        },
+        playWrongPopAndSad(spokenText) {
+          playPopBurst();
+          playTone(392.0, 0.06, 0.15, 'sine', 0.12);
+          playTone(329.63, 0.2, 0.2, 'sine', 0.11);
+          speakIndonesian(spokenText, 'try');
+        },
+        playCelebrationFanfare(spokenText) {
+          playTone(587.33, 0.0, 0.11, 'triangle', 0.16);
+          playTone(783.99, 0.1, 0.11, 'triangle', 0.16);
+          playTone(987.77, 0.2, 0.12, 'triangle', 0.18);
+          playTone(1174.66, 0.31, 0.14, 'triangle', 0.19);
+          playTone(1567.98, 0.45, 0.35, 'sine', 0.2);
+          speakIndonesian(spokenText, 'praise');
+        },
+        setPrompt(text) {
+          lastPhrase = text;
+          lastKind = 'prompt';
+        },
+        setRecord(text, kind = 'praise') {
+          lastPhrase = text;
+          lastKind = kind;
+        },
+        repeatVoice() {
+          if (!soundEnabled) return;
+          if (lastKind === 'praise') {
+            playTone(783.99, 0.0, 0.09, 'triangle', 0.14);
+            playTone(1046.5, 0.1, 0.15, 'sine', 0.15);
+          } else {
+            playTone(587.33, 0.0, 0.09, 'sine', 0.12);
+          }
+          speakIndonesian(lastPhrase, lastKind);
+        },
+        setEnabled(flag) {
+          soundEnabled = flag;
+          if (!flag && 'speechSynthesis' in window) {
+            try {
+              window.speechSynthesis.cancel();
+            } catch (err) {}
+          }
+        },
+        isEnabled() {
+          return soundEnabled;
+        }
+      };
+    })();
+
+    /**
+     * Ilustrasi Balon Polos Tanpa Wajah atau Mata dengan Huruf Hijaiyah Besar di Dalamnya.
+     */
+    function buildFacelessBalloonSvg(arabicChar, theme) {
+      return `
+        <div class="relative w-32 h-40 sm:w-36 sm:h-44 flex flex-col items-center justify-center pointer-events-none select-none">
+          <svg viewBox="0 0 130 164" class="w-32 h-40 sm:w-36 sm:h-44" aria-hidden="true">
+            <path d="M65 112 Q55 134 67 160" fill="none" stroke="#cbd5e1" stroke-width="3" stroke-linecap="round"/>
+            <polygon points="58,110 72,110 65,100" fill="${theme.stroke}"/>
+            <ellipse cx="65" cy="56" rx="46" ry="52" fill="${theme.fill}" stroke="${theme.stroke}" stroke-width="4.5"/>
+            <ellipse cx="46" cy="33" rx="11" ry="18" transform="rotate(-24 46 33)" fill="${theme.shine}" fill-opacity="0.62"/>
+            <circle cx="65" cy="58" r="28" fill="#ffffff" fill-opacity="0.95" stroke="${theme.ring}" stroke-width="2.5"/>
+          </svg>
+          <span class="balloon-letter-inside text-4xl sm:text-5xl text-slate-900 absolute top-[26px] sm:top-[30px] flex items-center justify-center">
+            ${arabicChar}
+          </span>
+        </div>
+      `;
+    }
+
+    /**
+     * Balon Perayaan Melayang Tanpa Wajah atau Mata saat Skor 80, 90, atau 100
+     */
+    function buildCelebrationBalloonSvg(theme) {
+      return `
+        <svg viewBox="0 0 84 126" class="w-16 h-24 sm:w-20 sm:h-28" aria-hidden="true">
+          <path d="M42 78 Q34 96 44 122" fill="none" stroke="#e2e8f0" stroke-width="2.5" stroke-linecap="round"/>
+          <polygon points="36,76 48,76 42,68" fill="${theme.stroke}"/>
+          <ellipse cx="42" cy="40" rx="30" ry="35" fill="${theme.fill}" stroke="${theme.stroke}" stroke-width="3.5"/>
+          <ellipse cx="30" cy="25" rx="7" ry="12" transform="rotate(-24 30 25)" fill="${theme.shine}" fill-opacity="0.65"/>
+        </svg>
+      `;
+    }
+
+    // 4 warna berbeda yang tidak berulang dalam satu ronde: Merah, Kuning, Hijau, Hitam
+    const DISTINCT_ROUND_COLORS = [
+      { name: 'Merah', fill: '#ef4444', stroke: '#991b1b', shine: '#fee2e2', ring: '#fca5a5' },
+      { name: 'Kuning', fill: '#facc15', stroke: '#a16207', shine: '#fef9c3', ring: '#fde047' },
+      { name: 'Hijau', fill: '#22c55e', stroke: '#15803d', shine: '#dcfce7', ring: '#86efac' },
+      { name: 'Hitam', fill: '#1e293b', stroke: '#020617', shine: '#94a3b8', ring: '#cbd5e1' }
+    ];
+
+    const CELEBRATION_PALETTE = [
+      { fill: '#fb7185', stroke: '#9f1239', shine: '#ffe4e6' },
+      { fill: '#38bdf8', stroke: '#0369a1', shine: '#e0f2fe' },
+      { fill: '#facc15', stroke: '#a16207', shine: '#fef9c3' },
+      { fill: '#4ade80', stroke: '#15803d', shine: '#dcfce7' },
+      { fill: '#c084fc', stroke: '#6b21a8', shine: '#f3e8ff' },
+      { fill: '#fb923c', stroke: '#9a3412', shine: '#ffedd5' }
+    ];
+
+    function hideCelebrationBalloons() {
+      const overlay = document.getElementById('celebrationOverlay');
+      overlay.innerHTML = '';
+      overlay.classList.add('hidden');
+    }
+
+    function showCelebrationBalloons() {
+      const overlay = document.getElementById('celebrationOverlay');
+      overlay.innerHTML = '';
+      overlay.classList.remove('hidden');
+
+      const count = 20;
+      for (let i = 0; i < count; i += 1) {
+        const theme = CELEBRATION_PALETTE[i % CELEBRATION_PALETTE.length];
+        const leftPct = 4 + ((i * 92) / (count - 1));
+        const dur = (4.0 + (i % 4) * 0.55).toFixed(2);
+        const delay = ((i % 7) * 0.22).toFixed(2);
+
+        const node = document.createElement('div');
+        node.className = 'celebration-balloon-item';
+        node.style.left = `${leftPct}%`;
+        node.style.setProperty('--c-dur', `${dur}s`);
+        node.style.setProperty('--c-delay', `${delay}s`);
+        node.innerHTML = buildCelebrationBalloonSvg(theme);
+        overlay.appendChild(node);
+      }
+    }
+
+    /**
+     * 10 Ronde Tebak Huruf Hijaiyah Fathah (اَ, بَ, تَ, ثَ, جَ, حَ, خَ)
+     * Ronde 1: target 'ba' (بَ), Merah = 'ba' (بَ), Kuning = 'ta' (تَ), Hijau = 'ja' (جَ), Hitam = 'a' (اَ).
+     * Ronde 2-10 juga memakai 4 warna berbeda yang tidak berulang dalam setiap ronde.
+     */
+    const ROUNDS_DATA = [
+      {
+        round: 1,
+        targetChar: '\u0628\u064E',
+        targetName: 'Ba',
+        prompt: 'Ronde 1: Ketuk balon yang bertuliskan huruf Ba ("\u0628\u064E")!',
+        balloons: [
+          { char: '\u0628\u064E', colorIdx: 0 },
+          { char: '\u062A\u064E', colorIdx: 1 },
+          { char: '\u062C\u064E', colorIdx: 2 },
+          { char: '\u0627\u064E', colorIdx: 3 }
+        ],
+        correctIndex: 0
+      },
+      {
+        round: 2,
+        targetChar: '\u062A\u064E',
+        targetName: 'Ta',
+        prompt: 'Ronde 2: Ketuk balon yang bertuliskan huruf Ta ("\u062A\u064E")!',
+        balloons: [
+          { char: '\u062C\u064E', colorIdx: 2 },
+          { char: '\u062A\u064E', colorIdx: 1 },
+          { char: '\u0628\u064E', colorIdx: 0 },
+          { char: '\u062D\u064E', colorIdx: 3 }
+        ],
+        correctIndex: 1
+      },
+      {
+        round: 3,
+        targetChar: '\u062B\u064E',
+        targetName: 'Tsa',
+        prompt: 'Ronde 3: Ketuk balon yang bertuliskan huruf Tsa ("\u062B\u064E")!',
+        balloons: [
+          { char: '\u062A\u064E', colorIdx: 1 },
+          { char: '\u0627\u064E', colorIdx: 3 },
+          { char: '\u062B\u064E', colorIdx: 2 },
+          { char: '\u062E\u064E', colorIdx: 0 }
+        ],
+        correctIndex: 2
+      },
+      {
+        round: 4,
+        targetChar: '\u062C\u064E',
+        targetName: 'Ja',
+        prompt: 'Ronde 4: Ketuk balon yang bertuliskan huruf Ja ("\u062C\u064E")!',
+        balloons: [
+          { char: '\u062D\u064E', colorIdx: 3 },
+          { char: '\u062B\u064E', colorIdx: 2 },
+          { char: '\u0628\u064E', colorIdx: 0 },
+          { char: '\u062C\u064E', colorIdx: 1 }
+        ],
+        correctIndex: 3
+      },
+      {
+        round: 5,
+        targetChar: '\u062D\u064E',
+        targetName: 'Ha',
+        prompt: 'Ronde 5: Ketuk balon yang bertuliskan huruf Ha ("\u062D\u064E")!',
+        balloons: [
+          { char: '\u062C\u064E', colorIdx: 2 },
+          { char: '\u062D\u064E', colorIdx: 0 },
+          { char: '\u062E\u064E', colorIdx: 1 },
+          { char: '\u0627\u064E', colorIdx: 3 }
+        ],
+        correctIndex: 1
+      },
+      {
+        round: 6,
+        targetChar: '\u062E\u064E',
+        targetName: 'Kha',
+        prompt: 'Ronde 6: Ketuk balon yang bertuliskan huruf Kha ("\u062E\u064E")!',
+        balloons: [
+          { char: '\u062E\u064E', colorIdx: 2 },
+          { char: '\u062D\u064E', colorIdx: 3 },
+          { char: '\u062A\u064E', colorIdx: 1 },
+          { char: '\u062B\u064E', colorIdx: 0 }
+        ],
+        correctIndex: 0
+      },
+      {
+        round: 7,
+        targetChar: '\u0627\u064E',
+        targetName: 'A',
+        prompt: 'Ronde 7: Ketuk balon yang bertuliskan huruf A ("\u0627\u064E")!',
+        balloons: [
+          { char: '\u0628\u064E', colorIdx: 0 },
+          { char: '\u062C\u064E', colorIdx: 1 },
+          { char: '\u0627\u064E', colorIdx: 3 },
+          { char: '\u062E\u064E', colorIdx: 2 }
+        ],
+        correctIndex: 2
+      },
+      {
+        round: 8,
+        targetChar: '\u0628\u064E',
+        targetName: 'Ba',
+        prompt: 'Ronde 8: Ayo cari lagi balon huruf Ba ("\u0628\u064E")!',
+        balloons: [
+          { char: '\u062B\u064E', colorIdx: 1 },
+          { char: '\u0627\u064E', colorIdx: 3 },
+          { char: '\u062D\u064E', colorIdx: 2 },
+          { char: '\u0628\u064E', colorIdx: 0 }
+        ],
+        correctIndex: 3
+      },
+      {
+        round: 9,
+        targetChar: '\u062C\u064E',
+        targetName: 'Ja',
+        prompt: 'Ronde 9: Ketuk balon yang bertuliskan huruf Ja ("\u062C\u064E")!',
+        balloons: [
+          { char: '\u062A\u064E', colorIdx: 1 },
+          { char: '\u062C\u064E', colorIdx: 2 },
+          { char: '\u062E\u064E', colorIdx: 3 },
+          { char: '\u0627\u064E', colorIdx: 0 }
+        ],
+        correctIndex: 1
+      },
+      {
+        round: 10,
+        targetChar: '\u062E\u064E',
+        targetName: 'Kha',
+        prompt: 'Ronde 10: Ronde terakhir! Ketuk balon huruf Kha ("\u062E\u064E")!',
+        balloons: [
+          { char: '\u0627\u064E', colorIdx: 3 },
+          { char: '\u062B\u064E', colorIdx: 1 },
+          { char: '\u062E\u064E', colorIdx: 0 },
+          { char: '\u0628\u064E', colorIdx: 2 }
+        ],
+        correctIndex: 2
+      }
+    ];
+
+    // Status permainan
+    let currentRoundIndex = 0;
+    let correctCount = 0;
+    let autoAdvanceTimer = null;
+    const roundResolved = new Array(ROUNDS_DATA.length).fill(false);
+    const roundSelectedBalloon = new Array(ROUNDS_DATA.length).fill(null);
+    const roundWasCorrect = new Array(ROUNDS_DATA.length).fill(false);
+
+    function cancelTimer() {
+      if (autoAdvanceTimer !== null) {
+        clearTimeout(autoAdvanceTimer);
+        autoAdvanceTimer = null;
+      }
+    }
+
+    function updateStarCounter() {
+      document.getElementById('starCounterText').textContent = String(correctCount);
+    }
+
+    function renderRound(index) {
+      cancelTimer();
+      currentRoundIndex = index;
+      const roundObj = ROUNDS_DATA[index];
+      const alreadyDone = roundResolved[index];
+      const chosenIdx = roundSelectedBalloon[index];
+      const wasRight = roundWasCorrect[index];
+
+      document.getElementById('gameArenaSection').classList.remove('hidden');
+      document.getElementById('scoreSummarySection').classList.add('hidden');
+      hideCelebrationBalloons();
+
+      document.getElementById('roundCounterBadge').textContent = `Ronde ${roundObj.round} dari ${ROUNDS_DATA.length}`;
+      const progressPct = Math.round(((index + 1) / ROUNDS_DATA.length) * 100);
+      document.getElementById('roundProgressFill').style.width = `${progressPct}%`;
+
+      document.getElementById('targetLetterGlyph').textContent = roundObj.targetChar;
+      document.getElementById('targetPromptHeading').textContent = roundObj.prompt;
+
+      const btnNext = document.getElementById('btnNextRound');
+      btnNext.textContent = index === ROUNDS_DATA.length - 1 ? 'Lihat Nilai Akhir \u2192' : 'Ronde Berikutnya \u2192';
+
+      const feedbackEl = document.getElementById('roundFeedbackBox');
+      if (alreadyDone && wasRight) {
+        feedbackEl.className = 'mt-6 rounded-2xl p-4 text-center font-bold text-base sm:text-xl min-h-[72px] flex items-center justify-center border-2 border-emerald-400 bg-emerald-500/20 text-emerald-200';
+        feedbackEl.textContent = '\u2B50 MasyaAllah kamu hebat';
+        BalloonSoundEngine.setRecord('MasyaAllah kamu hebat', 'praise');
+      } else if (alreadyDone && !wasRight) {
+        feedbackEl.className = 'mt-6 rounded-2xl p-4 text-center font-bold text-base sm:text-xl min-h-[72px] flex items-center justify-center border-2 border-rose-400 bg-rose-500/20 text-rose-200';
+        feedbackEl.textContent = '\uD83D\uDE22 Maaf kamu salah';
+        BalloonSoundEngine.setRecord('Maaf kamu salah', 'try');
+      } else {
+        feedbackEl.className = 'mt-6 rounded-2xl p-4 text-center font-bold text-base sm:text-xl min-h-[72px] flex items-center justify-center border-2 border-slate-700 bg-slate-950/75 text-slate-200';
+        feedbackEl.textContent = 'Ketuk salah satu balon huruf di atas untuk menebak!';
+        BalloonSoundEngine.setPrompt(roundObj.prompt);
+      }
+
+      const grid = document.getElementById('balloonChoicesGrid');
+      grid.innerHTML = '';
+
+      roundObj.balloons.forEach((bItem, bIdx) => {
+        const theme = DISTINCT_ROUND_COLORS[bItem.colorIdx];
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.disabled = alreadyDone;
+        btn.setAttribute('aria-label', `Balon warna ${theme.name} huruf ${bItem.char}`);
+
+        const swayPx = bIdx % 2 === 0 ? '9px' : '-9px';
+        const riseDur = (3.4 + bIdx * 0.35).toFixed(2);
+        const riseDelay = (bIdx * 0.28).toFixed(2);
+
+        let stateClass = '';
+        if (alreadyDone) {
+          if (bIdx === chosenIdx && wasRight) {
+            stateClass = 'animate-pop-burst ring-4 ring-emerald-400 rounded-3xl bg-emerald-500/15 p-2';
+          } else if (bIdx === chosenIdx && !wasRight) {
+            stateClass = 'ring-4 ring-rose-500 rounded-3xl bg-rose-500/15 p-2 opacity-85';
+          } else {
+            stateClass = 'opacity-45 p-2';
+          }
+        } else {
+          stateClass = 'floating-choice-balloon p-2 rounded-3xl hover:bg-white/5';
+        }
+
+        btn.className = `tap-control flex flex-col items-center justify-center ${stateClass}`;
+        btn.style.setProperty('--sway', swayPx);
+        btn.style.setProperty('--rise-dur', `${riseDur}s`);
+        btn.style.setProperty('--rise-delay', `${riseDelay}s`);
+        btn.innerHTML = buildFacelessBalloonSvg(bItem.char, theme);
+
+        btn.addEventListener('click', () => handleBalloonTap(bIdx, btn));
+        grid.appendChild(btn);
+      });
+    }
+
+    function handleBalloonTap(selectedIdx, btnEl) {
+      if (roundResolved[currentRoundIndex]) {
+        return;
+      }
+
+      const roundObj = ROUNDS_DATA[currentRoundIndex];
+      roundResolved[currentRoundIndex] = true;
+      roundSelectedBalloon[currentRoundIndex] = selectedIdx;
+
+      const allButtons = Array.from(document.getElementById('balloonChoicesGrid').children);
+      allButtons.forEach(b => {
+        b.disabled = true;
+        b.classList.remove('floating-choice-balloon');
+        b.classList.add('is-frozen');
+      });
+
+      const feedbackEl = document.getElementById('roundFeedbackBox');
+      const isMatch = selectedIdx === roundObj.correctIndex;
+      roundWasCorrect[currentRoundIndex] = isMatch;
+
+      if (isMatch) {
+        correctCount += 1;
+        updateStarCounter();
+
+        btnEl.classList.add('animate-pop-burst', 'ring-4', 'ring-emerald-400', 'bg-emerald-500/15');
+        allButtons.forEach((b, idx) => {
+          if (idx !== selectedIdx) {
+            b.classList.add('opacity-45');
+          }
+        });
+
+        feedbackEl.className = 'mt-6 rounded-2xl p-4 text-center font-bold text-base sm:text-xl min-h-[72px] flex items-center justify-center border-2 border-emerald-400 bg-emerald-500/20 text-emerald-200 animate-card-pop';
+        feedbackEl.textContent = '\u2B50 MasyaAllah kamu hebat';
+        BalloonSoundEngine.playRightPopAndPraise('MasyaAllah kamu hebat');
+      } else {
+        // Tanpa pengulangan (no retry) pada jawaban salah; langsung beri tanda sedih dan lanjut
+        btnEl.classList.add('animate-gentle-wobble', 'ring-4', 'ring-rose-500', 'bg-rose-500/15');
+        allButtons.forEach((b, idx) => {
+          if (idx !== selectedIdx) {
+            b.classList.add('opacity-45');
+          }
+        });
+
+        feedbackEl.className = 'mt-6 rounded-2xl p-4 text-center font-bold text-base sm:text-xl min-h-[72px] flex items-center justify-center border-2 border-rose-400 bg-rose-500/20 text-rose-200 animate-card-pop';
+        feedbackEl.textContent = '\uD83D\uDE22 Maaf kamu salah';
+        BalloonSoundEngine.setRecord('Maaf kamu salah', 'try');
+        BalloonSoundEngine.playWrongPopAndSad('Maaf kamu salah');
+      }
+
+      cancelTimer();
+      autoAdvanceTimer = setTimeout(() => {
+        goToNextStep();
+      }, 1300);
+    }
+
+    function goToNextStep() {
+      cancelTimer();
+      if (currentRoundIndex < ROUNDS_DATA.length - 1) {
+        renderRound(currentRoundIndex + 1);
+      } else {
+        showFinalScoreScreen();
+      }
+    }
+
+    function showFinalScoreScreen() {
+      cancelTimer();
+      document.getElementById('gameArenaSection').classList.add('hidden');
+      document.getElementById('scoreSummarySection').classList.remove('hidden');
+
+      const totalRounds = ROUNDS_DATA.length;
+      const score = Math.round((correctCount / totalRounds) * 100);
+      const showBalloons = score === 80 || score === 90 || score === 100;
+
+      document.getElementById('summaryStarsRow').textContent = showBalloons
+        ? '\u2B50\u2B50\u2B50\u2B50\u2B50'
+        : (correctCount > 0 ? '\u2B50'.repeat(Math.max(1, Math.round((correctCount / totalRounds) * 4))) : '\u2606');
+      document.getElementById('summaryScoreNumber').textContent = `Nilai: ${score}`;
+      document.getElementById('summaryRoundDetail').textContent =
+        `Jawaban Benar: ${correctCount} dari ${totalRounds} ronde`;
+
+      if (showBalloons) {
+        showCelebrationBalloons();
+        const victoryMsg = `MasyaAllah kamu hebat! Nilai kamu ${score} dengan 5 bintang!`;
+        document.getElementById('summaryPraiseText').textContent = victoryMsg;
+        BalloonSoundEngine.setRecord(victoryMsg, 'praise');
+        BalloonSoundEngine.playCelebrationFanfare(victoryMsg);
+      } else {
+        hideCelebrationBalloons();
+        const finishMsg = `Selesai! Nilai kamu ${score} (${correctCount} dari ${totalRounds} benar).`;
+        document.getElementById('summaryPraiseText').textContent = finishMsg;
+        BalloonSoundEngine.setRecord(finishMsg, 'prompt');
+      }
+    }
+
+    function resetAllRounds() {
+      cancelTimer();
+      hideCelebrationBalloons();
+      correctCount = 0;
+      for (let i = 0; i < ROUNDS_DATA.length; i += 1) {
+        roundResolved[i] = false;
+        roundSelectedBalloon[i] = null;
+        roundWasCorrect[i] = false;
+      }
+      updateStarCounter();
+      renderRound(0);
+    }
+
+    // Pasang listener langsung ke tombol native
+    document.getElementById('btnSoundToggle').addEventListener('click', () => {
+      const next = !BalloonSoundEngine.isEnabled();
+      BalloonSoundEngine.setEnabled(next);
+      document.getElementById('soundIcon').textContent = next ? '\uD83D\uDD0A' : '\uD83D\uDD07';
+      document.getElementById('soundLabel').textContent = next ? 'Suara' : 'Mati';
+    });
+
+    document.getElementById('btnRepeatVoice').addEventListener('click', () => {
+      BalloonSoundEngine.repeatVoice();
+    });
+
+    document.getElementById('btnRestartFromArena').addEventListener('click', resetAllRounds);
+    document.getElementById('btnNextRound').addEventListener('click', goToNextStep);
+    document.getElementById('btnPlayAgainFinal').addEventListener('click', resetAllRounds);
+
+    // Mulai Ronde 1 saat halaman dimuat
+    updateStarCounter();
+    renderRound(0);
+  </script>
+</body>
+</html>
+```
